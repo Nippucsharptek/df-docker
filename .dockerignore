@@ -1,0 +1,68 @@
+# Git files
+.git
+.gitignore
+.gitattributes
+
+# Documentation
+README.md
+*.md
+docs/
+
+# Docker files (don't copy auxiliary compose files into image)
+docker-compose*.yml
+.dockerignore
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment and secrets
+.env
+.env.*
+secrets/
+*.key
+*.pem
+*.crt
+*.secret
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Build artifacts
+*.o
+*.so
+*.dll
+*.exe
+
+# Node modules (if any)
+node_modules/
+
+# Test files
+tests/
+test/
+*.test.php
+phpunit.xml
+
+# CI/CD files
+.github/
+.gitlab-ci.yml
+.travis.yml
+Jenkinsfile
+
+# Scripts directory (unless needed)
+scripts/
+
+# License files (should be handled separately)
+license/
+
+

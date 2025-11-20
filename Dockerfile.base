@@ -1,0 +1,103 @@
+# syntax=docker/dockerfile:1.6
+
+FROM ubuntu:24.04
+
+LABEL org.opencontainers.image.title="DreamFactory Base Image" \
+      org.opencontainers.image.description="Slim Ubuntu 24.04 image with NGINX and PHP 8.3 runtime for DreamFactory" \
+      org.opencontainers.image.version="v7-slim" \
+      org.opencontainers.image.vendor="DreamFactory Community" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    TZ=UTC \
+    PHP_VERSION=8.3
+
+# Install OS prerequisites and add PHP repository
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        gnupg \
+        lsb-release \
+        software-properties-common \
+        locales \
+        nano \
+        tzdata; \
+    locale-gen en_US.UTF-8; \
+    update-locale LANG=en_US.UTF-8; \
+    add-apt-repository ppa:ondrej/php; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        nginx \
+        cron \
+        supervisor \
+        unzip \
+        git \
+        wget \
+        init-system-helpers \
+        sysvinit-utils \
+        libzip4 \
+        libpng16-16 \
+        libjpeg-turbo8 \
+        libfreetype6 \
+        libxml2 \
+        libonig5 \
+        libcurl4 \
+        libldap2 \
+        libpq5 \
+        libsqlite3-0 \
+        libicu74 \
+        msmtp-mta \
+        mysql-client \
+        php${PHP_VERSION} \
+        php${PHP_VERSION}-fpm \
+        php${PHP_VERSION}-cli \
+        php${PHP_VERSION}-bcmath \
+        php${PHP_VERSION}-curl \
+        php${PHP_VERSION}-gd \
+        php${PHP_VERSION}-intl \
+        php${PHP_VERSION}-ldap \
+        php${PHP_VERSION}-mbstring \
+        php${PHP_VERSION}-mysql \
+        php${PHP_VERSION}-odbc \
+        php${PHP_VERSION}-pgsql \
+        php${PHP_VERSION}-readline \
+        php${PHP_VERSION}-soap \
+        php${PHP_VERSION}-sqlite3 \
+        php${PHP_VERSION}-xml \
+        php${PHP_VERSION}-zip \
+        php${PHP_VERSION}-redis \
+        php${PHP_VERSION}-apcu \
+        php${PHP_VERSION}-dev; \
+    ln -sf /usr/bin/msmtp /usr/sbin/ssmtp; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
+
+# Install Composer
+RUN set -eux; \
+    curl -sS https://getcomposer.org/installer -o composer-setup.php; \
+    php composer-setup.php --install-dir=/usr/local/bin --filename=composer; \
+    rm composer-setup.php
+
+# Prepare runtime directories
+RUN set -eux; \
+    mkdir -p /var/www/html /run/php; \
+    chown -R www-data:www-data /var/www/html /run/php
+
+# Configure PHP-FPM for container use
+RUN set -eux; \
+    sed -i 's/;daemonize = yes/daemonize = no/' /etc/php/${PHP_VERSION}/fpm/php-fpm.conf; \
+    sed -i 's/^;clear_env = no/clear_env = no/' /etc/php/${PHP_VERSION}/fpm/pool.d/www.conf
+
+# Default workdir for downstream images
+WORKDIR /opt/dreamfactory
+
+ENV LANG=en_US.UTF-8 \
+    LC_ALL=en_US.UTF-8 \
+    PATH="/opt/dreamfactory/vendor/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+EXPOSE 80
+
+CMD ["/bin/bash"]
+

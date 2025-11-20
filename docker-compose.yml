@@ -1,78 +1,95 @@
-version: '3'
+
+
 services:
   mysql:
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: dreamfactory
-      MYSQL_USER: df_admin
-      MYSQL_PASSWORD: df_admin
     image: mysql:5.7
+    container_name: dreamfactory-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dreamfactory}
+      MYSQL_USER: ${MYSQL_USER:-df_admin}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-df_admin}
     volumes:
       - df-mysql:/var/lib/mysql
+    networks:
+      - dreamfactory-network
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$${MYSQL_ROOT_PASSWORD}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
 
-  example_data:
-    environment:
-      DATASETS: pagila
-      POSTGRES_PASSWORD: root_pw
-    image: aa8y/postgres-dataset
-      
   redis:
-    image: redis
+    image: redis:7-alpine
+    container_name: dreamfactory-redis
+    networks:
+      - dreamfactory-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
 
   web:
+    # Use DF_IMAGE env var to point at a registry-hosted, versioned image
+    image: ${DF_IMAGE:-dreamfactory/df-docker:7.1.0}
+    container_name: dreamfactory-web
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
-      SERVERNAME: dreamfactory.local
+      SERVERNAME: ${SERVERNAME:-dreamfactory.local}
+      DB_DRIVER: ${DB_DRIVER:-mysql}
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_USERNAME: ${DB_USERNAME:-df_admin}
+      DB_PASSWORD: ${DB_PASSWORD:-df_admin}
+      DB_DATABASE: ${DB_DATABASE:-dreamfactory}
+      DB_PORT: ${DB_PORT:-3306}
+      CACHE_DRIVER: ${CACHE_DRIVER:-redis}
+      CACHE_HOST: ${CACHE_HOST:-redis}
+      CACHE_DATABASE: ${CACHE_DATABASE:-0}
+      CACHE_PORT: ${CACHE_PORT:-6379}
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-info}
+      APP_DEBUG: ${APP_DEBUG:-false}
       # HTTPS_HEADER: "on"
-      # APP_KEY: YOUR_APP_KEY
-      DB_DRIVER: mysql
-      DB_HOST: mysql
-      DB_USERNAME: df_admin
-      DB_PASSWORD: df_admin
-      DB_DATABASE: dreamfactory
-      CACHE_DRIVER: redis
-      CACHE_HOST: redis
-      CACHE_DATABASE: 0
-      CACHE_PORT: 6379
-
-      APP_LOG_LEVEL: debug
-#      LOG_TO_STDOUT: "true"
-      APP_DEBUG: "true"
-
-#      Uncomment and configure to enable emailing
-#      SENDMAIL_DEFAULT_COMMAND: "/usr/sbin/sendmail -t"
-#      SSMTP_root:
-#      SSMTP_mailhub:
-#      SSMTP_AuthUser:
-#      SSMTP_AuthPass:
-#      SSMTP_UseSTARTTLS:
-#      SSMTP_UseTLS:
-#      SSMTP_AuthMethod:
-#      SSMTP_FromLineOverride:
-
-#      Uncomment to enable Logs DB
-#      LOGSDB_HOST: logsdb
-#      LOGSDB_DATABASE: access_log
-#      LOGSDB_USERNAME: mongoadmin
-#      LOGSDB_PASSWORD: password
-#      LOGSDB_ENABLED: "true"
+      # LOG_TO_STDOUT: "true"
     volumes:
       - df-storage:/opt/dreamfactory/storage
-#      - ../dreamfactory-development-packages:/src/dreamfactory
-    build: .
     ports:
-      - "80:80"
+      - "${HTTP_PORT:-80}:80"
+    networks:
+      - dreamfactory-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
-#  Uncomment to enable Logs DB
-#  logsdb:
-#    image: mongo:4.0-xenial
-#    environment:
-#      MONGO_INITDB_ROOT_USERNAME: mongoadmin
-#      MONGO_INITDB_ROOT_PASSWORD: password
+  # Optional: Example data database
+  example_data:
+    image: aa8y/postgres-dataset:latest
+    container_name: dreamfactory-example-data
+    environment:
+      DATASETS: ${DATASETS:-pagila}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-root_pw}
+    networks:
+      - dreamfactory-network
+    restart: unless-stopped
+    profiles:
+      - example-data  # Only start with: docker compose --profile example-data up
 
 volumes:
   df-storage:
     driver: local
   df-mysql:
     driver: local
+
+networks:
+  dreamfactory-network:
+    driver: bridge
